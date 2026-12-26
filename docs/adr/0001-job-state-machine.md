@@ -1,0 +1,123 @@
+# ADR 0001: Runner state machine
+
+- **Status:** Accepted, 2026-12-26
+- **Scope:** v0.1, one `ci-runnerd` process on one host
+
+## Context
+
+`ci-runnerd` can be killed at any moment, including between two related steps such as starting a container and recording that it started. The target is 0 lost jobs and 0 leaked containers when it is killed with `kill -9` during a 50-job matrix.
+
+Two facts about GitHub shape the design:
+
+- **Runners are not tied to jobs.** We create runners, and GitHub assigns a job to any idle one. When a container starts, we don't know which job it will get.
+- **A message is acknowledged only after we handle it.** `Listener.Run` in `actions/scaleset` v0.5.0 calls `DeleteMessage` after `Scale` returns without an error. Handlers must therefore tolerate seeing the same message twice.
+
+## Decision
+
+### Track runners, not jobs
+
+There is one SQLite row per runner and no jobs table. The key is a generated name, `cir-<ulid>`, which is also the container name and the Docker label `ci-runner.name`. Job details are filled in on `JobStarted`.
+
+Columns: `name`, `state`, `reason`, `github_runner_id`, `job_id`, `repo`, `workflow`, `created_at`, `started_at`, `finished_at`, `updated_at`. Rows are never pruned, because the benchmarks use them.
+
+### States
+
+```
+pending ──▶ idle ──▶ busy ──▶ done
+   │         │        │
+   └─────────┴────────┴─────▶ failed(reason)
+```
+
+| Transition | When | Owner |
+|---|---|---|
+| insert `pending` | Before `docker run` | Scaler |
+| `pending → idle` | `docker run` succeeded, or startup recovery | Scaler |
+| `idle → busy` | `JobStarted` | Scaler |
+| `busy → done` | `JobCompleted`, **before** the container is removed | Scaler |
+| `pending → failed(start_error)` | `docker run` failed, or startup recovery | Scaler |
+| any live state `→ failed(*)` | See the reconciler rules | Reconciler |
+
+`done` means the runner finished its job, not that the job passed. GitHub holds the job's result.
+
+Failure reasons: `start_error`, `timeout`, `orphaned`, `exited_without_job`.
+
+### Every transition is a compare-and-swap
+
+```go
+// Transition moves a runner from one state to another. It returns false if
+// the row was not in from, which callers treat as a harmless no-op.
+func (s *Store) Transition(ctx context.Context, name string, from, to State, reason string) (bool, error)
+// UPDATE runners SET state=?, reason=?, updated_at=? WHERE name=? AND state=?
+```
+
+If the Scaler and reconciler race, the second write changes nothing. Duplicate messages are handled the same way. Only the Scaler moves a runner forward.
+
+### Docker decides what exists; SQLite records what we intended
+
+The reconciler runs every 60 seconds:
+
+| Row | Container | Action |
+|---|---|---|
+| `pending` for over 60 s | Missing | `failed(start_error)` |
+| `idle` or `busy` | Running | Nothing, unless over the time limit |
+| `busy` for over 60 min | Running | `failed(timeout)`, remove container |
+| `idle` or `busy` | Missing | `failed(orphaned)` |
+| `busy` | Exited, grace period over | `failed(orphaned)`, remove container |
+| `idle` | Exited, grace period over | `failed(exited_without_job)`, remove container |
+| `done`, `failed` or no row | Running or exited | Remove container |
+
+Whenever a runner is marked `failed`, its registration is also deleted from GitHub. A failed removal is retried on the next pass.
+
+**Grace period: 30 seconds**, counted from the container's exit or our reconnection to GitHub, whichever is later. A container normally exits shortly before `JobCompleted` arrives, and without the wait a successful job could be recorded as a failure. Until we have reconnected, no runner is failed for having an exited container.
+
+### Startup recovery
+
+Before connecting to GitHub, the Scaler checks the container for each `pending` row:
+
+| Container | Action |
+|---|---|
+| Running | `pending → idle`; it may already have a job |
+| Created but never started | Remove it, `failed(start_error)`, delete the GitHub registration |
+| Started, then exited | `pending → idle`, then the grace period applies |
+| Missing | `failed(start_error)`, delete the GitHub registration |
+
+The runner image is also pulled at startup, so a slow first pull doesn't trip the 60-second `pending` limit.
+
+### Exit on database write errors
+
+If a SQLite write fails, `ci-runnerd` exits and systemd restarts it, which runs the startup recovery above. For example, `docker run` may succeed while saving `idle` fails. Running containers are not affected, because they belong to Docker.
+
+- A `Transition` that returns `false` is not an error.
+- SQLite's `busy_timeout` is set, so brief lock contention waits instead of causing an exit.
+- The GitHub message being handled is not acknowledged, because `Scale` never returns successfully.
+- The systemd unit uses `Restart=always` and `RestartSec=5`. With systemd's default 100 ms delay, repeated failures would hit its start limit and it would stop retrying.
+
+### No scale-down
+
+The Scaler starts `min(TotalAssignedJobs, maxRunners) − live runners`, and never removes surplus idle ones. Deleting an idle runner races with GitHub assigning it a job. Agent PRs cause bursts and frequent cancellations, so surplus runners are common, and the next push can use them without waiting for a container to start.
+
+### One locked-down profile for every job
+
+A `pull_request` run uses the workflow file from the PR, so untrusted code could edit `runs-on` to pick a more relaxed pool. With one profile there is nothing to pick. Labels for agent PRs may be used for metrics, never for isolation.
+
+## Alternatives rejected
+
+- **Jobs table, or states keyed on the job:** the job isn't known when the container starts.
+- **`stopping` and `orphaned` states:** retries and the `reason` column already cover them.
+- **Retrying failed database writes in the process:** a second recovery path to build and test, when startup recovery already covers it.
+- **In-memory locks:** they don't survive a crash.
+- **Killing every `pending` container at startup:** less code, but it can kill a running job.
+- **A separate pool for agent PRs:** it needs routing that the PR itself can change.
+
+## Consequences
+
+- A crashed runner holds its slot for roughly 30–90 seconds before it is detected.
+- Idle containers can stay up indefinitely. If stale ones become a problem, add a 24-hour limit to the reconciler.
+- If the database stays unwritable, for example because the disk is full, `ci-runnerd` keeps restarting and takes no new jobs until someone fixes it.
+- A legitimate job longer than 60 minutes is killed.
+- If `JobCompleted` arrives after the grace period, the runner stays `failed(orphaned)` even if the job passed. This affects our statistics, not GitHub's result.
+
+## To verify in v0.1
+
+- That unacknowledged messages are delivered again to a new session after `kill -9`. The chaos test should cover this.
+- The real gap between container exit and `JobCompleted`. Use it to retune the 30-second grace period and the other time limits.
