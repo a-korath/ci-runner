@@ -47,8 +47,8 @@ The Store has one method per allowed move, so a caller can't request a move that
 
 ```go
 func (s *Store) MarkIdle(ctx context.Context, name string) (bool, error)
-func (s *Store) MarkBusy(ctx context.Context, name string, job Job) (bool, error)
-func (s *Store) MarkDone(ctx context.Context, name string) (bool, error)
+func (s *Store) MarkBusy(ctx context.Context, name string, job Job, startedAt time.Time) (bool, error)
+func (s *Store) MarkDone(ctx context.Context, name string, finishedAt time.Time) (bool, error)
 func (s *Store) MarkFailed(ctx context.Context, name string, from State, reason Reason) (bool, error)
 // UPDATE runners SET state=?, ... WHERE name=? AND state=?
 ```
@@ -75,7 +75,7 @@ Whenever a runner is marked `failed`, its registration is also deleted from GitH
 
 The Scaler keeps working during a pass, so rows are read twice: before and after listing containers. A runner has lost its container only if its row was there **before** the list. A container is a leftover only if it has no live row **after** the list. Reading once, in either order, could kill a runner that had just started.
 
-**Grace period: 30 seconds**, counted from the container's exit or our reconnection to GitHub, whichever is later. A container normally exits shortly before `JobCompleted` arrives, and without the wait a successful job could be recorded as a failure. Until we have reconnected, no runner is failed for having an exited container.
+**Grace period: 30 seconds**, counted from the container's exit or our reconnection to GitHub, whichever is later. Normally `JobCompleted` arrives first, but after a crash or a network delay the container may exit long before we hear about it. Without the wait, a successful job could be recorded as a failure. Until we have reconnected, no runner is failed for having an exited container.
 
 ### Startup recovery
 
@@ -104,7 +104,9 @@ If a SQLite write fails, `ci-runnerd` exits and systemd restarts it, which runs 
 - Jobs that GitHub offers (`JobAvailable`) are claimed with `AcquireJobs`, but only for allowed repos.
 - The last `TotalAssignedJobs` is remembered and checked on quiet polls too, so a failed runner is replaced even if no new message arrives.
 - If GitHub or Docker can't start a runner, it becomes `failed(start_error)` and the Scaler tries again on the next poll. This doesn't stop the process.
-- If `JobCompleted` arrives for an `idle` runner, `JobStarted` was missed. The Scaler moves it through `busy` to `done`. Its `started_at` is then too late, so its run time is wrong.
+- If `JobCompleted` arrives for an `idle` runner, `JobStarted` was missed. The Scaler moves it through `busy` to `done`.
+- `started_at` and `finished_at` come from GitHub's timestamps inside the messages, because `JobStarted` can arrive as late as `JobCompleted` does.
+- After `JobCompleted`, the container gets up to 10 seconds to exit by itself before it is removed. New runners are started first, so they don't wait for this.
 
 ### No scale-down
 
@@ -128,10 +130,20 @@ A `pull_request` run uses the workflow file from the PR, so untrusted code could
 - A crashed runner holds its slot for roughly 30–90 seconds before it is detected.
 - Idle containers can stay up indefinitely. If stale ones become a problem, add a 24-hour limit to the reconciler.
 - If the database stays unwritable, for example because the disk is full, `ci-runnerd` keeps restarting and takes no new jobs until someone fixes it.
+- After a crash, GitHub refuses a new session until the old one expires, which took about a minute. Running jobs are not affected, but new ones wait. A normal stop closes the session, so a restart takes seconds.
 - A legitimate job longer than 60 minutes is killed.
 - If `JobCompleted` arrives after the grace period, the runner stays `failed(orphaned)` even if the job passed. This affects our statistics, not GitHub's result.
 
-## To verify in v0.1
+## Measured on 2026-12-26
 
-- That unacknowledged messages are delivered again to a new session after `kill -9`. The chaos test should cover this.
-- The real gap between container exit and `JobCompleted`. Use it to retune the 30-second grace period and the other time limits.
+Real jobs on `ci-runner-test`, on a Mac with 2 runners. These are small samples.
+
+| Question | Result |
+|---|---|
+| Are missed messages delivered to a new session after `kill -9`? | Yes. Jobs that finished while `ci-runnerd` was down for 50 s were recorded as `done` after the restart. |
+| Are jobs lost in crashes? | No. 4 of 4 jobs passed through one long outage, and 12 of 12 through five crashes. No containers or GitHub runners were left over. |
+| When does `JobCompleted` arrive? | 0.1–2.3 s before the container exits (8 jobs). |
+| When does `JobStarted` arrive? | 3–28 s after the job starts (8 jobs), often together with `JobCompleted`. |
+| How long does reconnecting take after a crash? | 63–74 s when restarted at once (5 crashes). |
+
+**Still to do:** the 50-job matrix, on the real server. The 30-second grace period stays as it is until there is data from there.

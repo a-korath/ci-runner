@@ -42,7 +42,7 @@ type Runner struct {
 	GitHubRunnerID int64
 	Job            Job
 	CreatedAt      time.Time
-	StartedAt      time.Time // when it became Busy
+	StartedAt      time.Time // when GitHub gave it a job
 	UpdatedAt      time.Time
 }
 
@@ -112,24 +112,32 @@ func (s *Store) MarkIdle(ctx context.Context, name string) (bool, error) {
 	return ok, nil
 }
 
-// MarkBusy moves a runner from Idle to Busy and records its job in the same write.
-func (s *Store) MarkBusy(ctx context.Context, name string, job Job) (bool, error) {
-	now := time.Now().UnixMilli()
+// MarkBusy moves a runner from Idle to Busy and records its job in the same
+// write. The times come from GitHub, because its messages can arrive long
+// after the event. A zero time means now.
+func (s *Store) MarkBusy(ctx context.Context, name string, job Job, startedAt time.Time) (bool, error) {
+	now := time.Now()
+	if startedAt.IsZero() {
+		startedAt = now
+	}
 	ok, err := s.update(ctx, `
 		UPDATE runners SET state=?, job_id=?, repo=?, workflow=?, started_at=?, updated_at=?
 		WHERE name=? AND state=?`,
-		Busy, job.ID, job.Repo, job.Workflow, now, now, name, Idle)
+		Busy, job.ID, job.Repo, job.Workflow, startedAt.UnixMilli(), now.UnixMilli(), name, Idle)
 	if err != nil {
 		return false, fmt.Errorf("mark runner %s busy: %w", name, err)
 	}
 	return ok, nil
 }
 
-// MarkDone moves a runner from Busy to Done.
-func (s *Store) MarkDone(ctx context.Context, name string) (bool, error) {
-	now := time.Now().UnixMilli()
+// MarkDone moves a runner from Busy to Done. A zero finishedAt means now.
+func (s *Store) MarkDone(ctx context.Context, name string, finishedAt time.Time) (bool, error) {
+	now := time.Now()
+	if finishedAt.IsZero() {
+		finishedAt = now
+	}
 	ok, err := s.update(ctx, `UPDATE runners SET state=?, finished_at=?, updated_at=? WHERE name=? AND state=?`,
-		Done, now, now, name, Busy)
+		Done, finishedAt.UnixMilli(), now.UnixMilli(), name, Busy)
 	if err != nil {
 		return false, fmt.Errorf("mark runner %s done: %w", name, err)
 	}

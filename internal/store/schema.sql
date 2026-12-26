@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS runners (
     repo             TEXT,
     workflow         TEXT,
     created_at       INTEGER NOT NULL,
-    started_at       INTEGER, -- entered busy
-    finished_at      INTEGER, -- entered done or failed
+    started_at       INTEGER, -- given a job, by GitHub's clock
+    finished_at      INTEGER, -- job finished, by GitHub's clock, or marked failed
     updated_at       INTEGER NOT NULL,
     CHECK ((state = 'failed') = (reason <> ''))
 ) STRICT;

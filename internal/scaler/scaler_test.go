@@ -24,6 +24,7 @@ type world struct {
 	containers map[string]executor.State
 	acquired   []int64
 	nextID     int64
+	order      []string
 	at         func(point string) error // called around each side effect
 }
 
@@ -55,6 +56,7 @@ func (w *world) Start(_ context.Context, name, _ string) error {
 	if err := w.hit("before create"); err != nil {
 		return err
 	}
+	w.order = append(w.order, "start")
 	w.containers[name] = executor.Created
 	if err := w.hit("after create"); err != nil {
 		return err
@@ -69,6 +71,11 @@ func (w *world) Remove(_ context.Context, name string) error {
 	}
 	delete(w.containers, name)
 	return nil
+}
+
+func (w *world) Finish(ctx context.Context, name string) error {
+	w.order = append(w.order, "finish")
+	return w.Remove(ctx, name)
 }
 
 func (w *world) List(context.Context) ([]executor.Container, error) {
@@ -201,6 +208,17 @@ func TestRunnerCount(t *testing.T) {
 		if got := len(h.live(t)); got != c.want || len(h.containers) != c.want {
 			t.Fatalf("assigned=%d: %d live, %d containers, want %d", c.assigned, got, len(h.containers), c.want)
 		}
+	}
+}
+
+func TestNewRunnersDoNotWaitForOldOnes(t *testing.T) {
+	h := newHarness(t)
+	h.scale(t, assigned(1))
+	name := h.live(t)[0].Name
+	h.order = nil
+	h.scale(t, completed(name, "j1", 1)) // one job done, another waiting
+	if !slices.Equal(h.order, []string{"start", "finish"}) {
+		t.Fatalf("order = %v, want start then finish", h.order)
 	}
 }
 
