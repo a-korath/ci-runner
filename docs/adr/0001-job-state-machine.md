@@ -69,7 +69,7 @@ The reconciler runs every 60 seconds:
 | `idle` or `busy` | Missing | `failed(orphaned)` |
 | `busy` | Exited, grace period over | `failed(orphaned)`, remove container |
 | `idle` | Exited, grace period over | `failed(exited_without_job)`, remove container |
-| `done`, `failed` or no row | Running or exited | Remove container |
+| `done`, `failed` or no row | Any state | Remove container |
 
 Whenever a runner is marked `failed`, its registration is also deleted from GitHub. A failed removal is retried on the next pass.
 
