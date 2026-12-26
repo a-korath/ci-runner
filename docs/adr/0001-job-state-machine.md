@@ -71,7 +71,9 @@ The reconciler runs every 60 seconds:
 | `idle` | Exited, grace period over | `failed(exited_without_job)`, remove container |
 | `done`, `failed` or no row | Any state | Remove container |
 
-Whenever a runner is marked `failed`, its registration is also deleted from GitHub. A failed removal is retried on the next pass.
+Whenever a runner is marked `failed`, its registration is also deleted from GitHub. A failed container removal is retried on the next pass. A failed GitHub deletion is only logged, so an offline runner can stay listed on GitHub.
+
+The Scaler keeps working during a pass, so rows are read twice: before and after listing containers. A runner has lost its container only if its row was there **before** the list. A container is a leftover only if it has no live row **after** the list. Reading once, in either order, could kill a runner that had just started.
 
 **Grace period: 30 seconds**, counted from the container's exit or our reconnection to GitHub, whichever is later. A container normally exits shortly before `JobCompleted` arrives, and without the wait a successful job could be recorded as a failure. Until we have reconnected, no runner is failed for having an exited container.
 
