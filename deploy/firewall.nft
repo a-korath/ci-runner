@@ -1,0 +1,42 @@
+# Stops jobs from reaching this host, private networks and cloud metadata.
+# Jobs can still reach the public internet. Load with: nft -f firewall.nft
+#
+# This is a separate table so that it doesn't depend on Docker's own rules: a
+# packet dropped here stays dropped, whatever Docker accepts. The bridge name
+# is set in internal/executor/executor.go.
+
+# Replace any older copy in one step, so there is never a gap.
+table inet ci_runner
+delete table inet ci_runner
+
+table inet ci_runner {
+	set not_public {
+		type ipv4_addr
+		flags interval
+		elements = {
+			0.0.0.0/8,
+			10.0.0.0/8,      # private
+			100.64.0.0/10,   # carrier NAT, also used by Tailscale
+			127.0.0.0/8,
+			169.254.0.0/16,  # link-local, including cloud metadata
+			172.16.0.0/12,   # private, including Docker networks
+			192.0.0.0/24,
+			192.168.0.0/16,  # private
+			198.18.0.0/15,
+			224.0.0.0/3      # multicast and reserved
+		}
+	}
+
+	# From a job to anywhere else.
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		iifname "br-ci-runner" meta nfproto ipv6 counter drop
+		iifname "br-ci-runner" ip daddr @not_public counter drop
+	}
+
+	# From a job to this host, on any of its addresses.
+	chain input {
+		type filter hook input priority -10; policy accept;
+		iifname "br-ci-runner" counter drop
+	}
+}

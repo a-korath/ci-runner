@@ -180,7 +180,7 @@ Hetzner raised prices twice in 2026, on 1 April and 15 June, citing RAM and SSD 
 - **OS and Docker:** Ubuntu 24.04 LTS with docker-ce from Docker's apt repo ([docs](https://docs.docker.com/engine/install/ubuntu/)).
 - **`/etc/docker/daemon.json`:** `{"registry-mirrors":["http://127.0.0.1:5000"], "log-driver":"local", "live-restore":true, "default-ulimits":{...}}`.
 - **Storage and services:** a dedicated NVMe partition for `/var/lib/docker`. `ci-runnerd` runs as a systemd unit under its own user, which must be in the `docker` group; that is root-equivalent, so the host must stay single-purpose.
-- **Firewall** (Hetzner firewall + nftables): inbound only SSH (keys only) and HTTPS for the dashboard/webhook through Caddy for automatic TLS. Block job containers from reaching the host's ports, the Hetzner metadata IP `169.254.169.254` and RFC1918 ranges. Use a dedicated Docker bridge network with an `iptables` `DOCKER-USER` chain.
+- **Firewall** (Hetzner firewall + nftables): inbound only SSH (keys only) and HTTPS for the dashboard/webhook through Caddy for automatic TLS. Block job containers from reaching the host's ports, the Hetzner metadata IP `169.254.169.254` and RFC1918 ranges. The rules are in `deploy/firewall.nft`, in their own `nftables` table so they don't depend on Docker's, and `deploy/test-firewall.sh` tests them. The host needs a public DNS resolver, because jobs can't reach a private one.
 - **Disk hygiene:** run `docker image prune` on a timer. Give the digest-pinned runner image a local tag so the prune doesn't delete it. Don't use `docker system prune`: it deletes exited containers before the reconciler has seen them.
 
 ---
@@ -196,7 +196,7 @@ GitHub's position: self-hosted runners "should almost never be used for public r
 - [ ] **Never mount `/var/run/docker.sock` into jobs.** That gives root on the host. If jobs need `docker build`, use sysbox, rootless DinD, or buildkit-rootless, or defer it to the Firecracker phase.
 - [ ] **Resource limits:** `--cpus`, `--memory` (with `--memory-swap` set to the same value), `--pids-limit`, a disk quota (overlay2 on xfs+pquota, or a tmpfs `_work` size), and a wall-clock kill.
 - [ ] **Hardening:** `--security-opt no-new-privileges`, `--cap-drop ALL` (add back only what the runner needs, and test), the default seccomp profile, and a non-root user (`runner`, uid 1001 in the official image). Tested 2026-12-26: the runner starts with all capabilities dropped, but `sudo` stops working, so tools like apt packages must be built into the image. `--read-only` is left out because `run.sh` writes to its own folder; the container is thrown away anyway.
-- [ ] **Network egress:** block metadata, the host and private ranges. The egress allowlist proxy comes in v0.2 (§10).
+- [ ] **Network egress:** block metadata, the host and private ranges (`deploy/firewall.nft`; tick this once it is checked on the server). The egress allowlist proxy comes in v0.2 (§10).
 - [ ] **Shared caches are a cross-job poisoning vector.** Nothing a job writes on the host may survive it, so v0.1 has no shared package folders, not even per repo ([ADR 0002](adr/0002-no-shared-job-state.md)).
 - [ ] **Webhook:** verify HMAC with a constant-time compare, cap the body size, and dedupe on `X-GitHub-Delivery`.
 - [ ] **Dashboard:** put it behind auth (basic auth over TLS is fine) or bind it to localhost and reach it over an SSH tunnel or Tailscale.
