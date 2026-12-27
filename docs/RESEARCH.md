@@ -19,7 +19,7 @@ ci-runner works like this. A single Go binary runs on one Hetzner box. It watche
 | Job intake | `actions/scaleset` listener, one scale set (one `runs-on` label) | Several sizes (`ci-2cpu`, `ci-4cpu`), webhook ingest for metrics |
 | Isolation | One Docker container per job: `--cpus`, `--memory`, `--pids-limit`, wall-clock kill, no Docker socket | gVisor/sysbox, then Firecracker microVMs on bare metal |
 | State | SQLite (WAL), one embedded `schema.sql` | Postgres only if it goes multi-host |
-| Cache | Docker pull-through registry mirror, used only by the host. No shared package folders ([ADR 0002](adr/0002-no-shared-job-state.md)) | Read-only npm/pip caching proxy (v0.2), `actions/cache`-compatible local cache server, warm VM snapshots |
+| Cache | None on the host: no shared package folders, and no registry mirror because jobs can't use Docker ([ADR 0002](adr/0002-no-shared-job-state.md)) | Read-only npm/pip caching proxy (v0.2), `actions/cache`-compatible local cache server, warm VM snapshots |
 | UI | `html/template` page plus `/metrics` | Grafana on Prometheus |
 | Egress | Block metadata, host and RFC1918 ranges | Allowlist proxy (v0.2) |
 | Agent PRs | One locked-down profile for every job ([ADR 0001](adr/0001-job-state-machine.md)) | Same; the egress allowlist (v0.2) applies to every job |
@@ -52,7 +52,7 @@ ci-runner works like this. A single Go binary runs on one Hetzner box. It watche
 │   │           │ runner ctr  │ │ runner ctr  │                     │   │
 │   │           │ run.sh      │ │ --jitconfig │  cpu/mem/pids caps  │   │
 │   │           └─────────────┘ └─────────────┘  no docker.sock     │   │
-│   │  registry:3 pull-through mirror (host only)                   │   │
+│   │  no shared caches (ADR 0002)                                  │   │
 │   └───────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -178,7 +178,7 @@ Hetzner raised prices twice in 2026, on 1 April and 15 June, citing RAM and SSD 
 
 **Host Docker setup (v0.1):**
 - **OS and Docker:** Ubuntu 24.04 LTS with docker-ce from Docker's apt repo ([docs](https://docs.docker.com/engine/install/ubuntu/)).
-- **`/etc/docker/daemon.json`:** `{"registry-mirrors":["http://127.0.0.1:5000"], "log-driver":"local", "live-restore":true, "default-ulimits":{...}}`.
+- **`/etc/docker/daemon.json`:** `{"log-driver":"local", "live-restore":true, "default-ulimits":{...}}`.
 - **Storage and services:** a dedicated NVMe partition for `/var/lib/docker`. `ci-runnerd` runs as a systemd unit under its own user, which must be in the `docker` group; that is root-equivalent, so the host must stay single-purpose.
 - **Firewall** (Hetzner firewall + nftables): inbound only SSH (keys only) and HTTPS for the dashboard/webhook through Caddy for automatic TLS. Block job containers from reaching the host's ports, the Hetzner metadata IP `169.254.169.254` and RFC1918 ranges. The rules are in `deploy/firewall.nft`, in their own `nftables` table so they don't depend on Docker's, and `deploy/test-firewall.sh` tests them. The host needs a public DNS resolver, because jobs can't reach a private one.
 - **Disk hygiene:** run `docker image prune` on a timer. Give the digest-pinned runner image a local tag so the prune doesn't delete it. Don't use `docker system prune`: it deletes exited containers before the reconciler has seen them.
@@ -230,7 +230,7 @@ All metadata below was pulled from the GitHub API on 2026-12-22.
 | p50/p95 **queue wait** (job queued → started) | `started_at − created_at` from `workflow_job` or the job API, per job in SQLite | p50 < 10 s cold. Compare with the GitHub-hosted p50 on the same workflow. |
 | **Runner cold start** (scale decision → runner online) | Timestamp in the scheduler vs. the runner's online/JobStarted event | < 5 s with a pre-pulled image |
 | p50 **job run time** vs GitHub-hosted | Run the same workflow matrix on `ubuntu-latest` and `ci-runner`, N=20 each | "x% faster" (v0.1 has no local package cache, so any gain comes from the CPU and NVMe; rerun after the v0.2 proxy) |
-| **Cache hit rate** | Registry mirror logs (hits/misses); caching proxy logs from v0.2 | > 80% of image layers served locally |
+| **Cache hit rate** | Caching proxy logs, from v0.2 | > 80% of package downloads served locally |
 | **Cost per 1,000 job-minutes** vs GitHub | (server €/mo ÷ minutes used) vs `Σ ceil(min) × $0.006` | Show the utilization at which you break even (§5) |
 | **Throughput / concurrency** | Max concurrent jobs sustained with no OOM or throttle; a load test with a 50-job matrix | "N concurrent jobs on one €99 box" |
 | **Reliability** | Jobs that are lost, stuck, or orphaned (reconciler counts) over 1,000 jobs | 0 lost, all orphans auto-cleaned |
