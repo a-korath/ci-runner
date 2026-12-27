@@ -2,8 +2,10 @@ package executor
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,12 +17,13 @@ import (
 )
 
 // These tests use the real Docker daemon. Run `go test -short` to skip them.
+// Set CI_RUNNER_IMAGE to test an image other than the default.
 func newExecutor(t *testing.T) *Executor {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("needs Docker")
 	}
-	e, err := New(DefaultImage)
+	e, err := New(cmp.Or(os.Getenv("CI_RUNNER_IMAGE"), DefaultImage))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,10 +58,10 @@ type Executor struct {
 }
 
 // New connects to the Docker daemon named by the environment. The image must
-// be pinned by digest.
+// be pinned: either name@sha256:..., or sha256:... for one built on this host.
 func New(image string) (*Executor, error) {
-	if !strings.Contains(image, "@sha256:") {
-		return nil, fmt.Errorf("image %q must be pinned by digest", image)
+	if !strings.HasPrefix(image, "sha256:") && !strings.Contains(image, "@sha256:") {
+		return nil, fmt.Errorf("image %q must be pinned: use name@sha256:... or a local image ID", image)
 	}
 	docker, err := client.New(client.FromEnv)
 	if err != nil {
@@ -86,7 +86,7 @@ func (e *Executor) Prepare(ctx context.Context) error {
 
 func (e *Executor) ensureImage(ctx context.Context) error {
 	_, err := e.docker.ImageInspect(ctx, e.image)
-	if errdefs.IsNotFound(err) {
+	if errdefs.IsNotFound(err) && !strings.HasPrefix(e.image, "sha256:") {
 		var pull client.ImagePullResponse
 		if pull, err = e.docker.ImagePull(ctx, e.image, client.ImagePullOptions{}); err == nil {
 			err = pull.Wait(ctx)

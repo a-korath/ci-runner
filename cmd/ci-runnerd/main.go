@@ -36,6 +36,7 @@ type config struct {
 	installationID int64
 	keyPath        string
 	dbPath         string
+	image          string
 	maxRunners     int
 }
 
@@ -47,6 +48,7 @@ func parseFlags(args []string) (config, error) {
 	fs.Int64Var(&c.installationID, "installation-id", 0, "GitHub App installation ID")
 	fs.StringVar(&c.keyPath, "key", "", "path to the GitHub App private key")
 	fs.StringVar(&c.dbPath, "db", "ci-runner.db", "path to the SQLite database")
+	fs.StringVar(&c.image, "image", executor.DefaultImage, "runner image, pinned by digest or local image ID")
 	fs.IntVar(&c.maxRunners, "max-runners", 2, "most runners to have at once")
 	if err := fs.Parse(args); err != nil {
 		return c, err
@@ -111,7 +113,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	}
 	defer db.Close()
 
-	docker, err := executor.New(executor.DefaultImage)
+	docker, err := executor.New(c.image)
 	if err != nil {
 		return err
 	}
