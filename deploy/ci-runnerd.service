@@ -1,0 +1,43 @@
+[Unit]
+Description=ci-runner: runs GitHub Actions jobs in throwaway containers
+Wants=network-online.target docker.service
+After=network-online.target docker.service nftables.service
+# Restarting or reloading nftables wipes every rule, including ours. These make
+# systemd restart or reload this service too, which puts them back.
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+
+[Service]
+# "+" runs as root. If the rules don't load, ci-runnerd doesn't start.
+ExecStartPre=+/usr/sbin/nft -f /etc/ci-runner/firewall.nft
+ExecStart=/usr/local/bin/ci-runnerd -repo ${REPO} -client-id ${CLIENT_ID} -installation-id ${INSTALLATION_ID} -image ${IMAGE} -max-runners ${MAX_RUNNERS} -key /etc/ci-runner/app.pem -db /var/lib/ci-runner/ci-runner.db
+ExecReload=+/usr/sbin/nft -f /etc/ci-runner/firewall.nft
+EnvironmentFile=/etc/ci-runner/env
+
+# Any failure ends the process, and the next start recovers (ADR 0001). The
+# delay keeps repeated failures under systemd's start limit.
+Restart=always
+RestartSec=5
+
+User=ci-runner
+# Access to Docker is as good as root, so keep this machine single-purpose.
+SupplementaryGroups=docker
+StateDirectory=ci-runner
+StateDirectoryMode=0700
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
