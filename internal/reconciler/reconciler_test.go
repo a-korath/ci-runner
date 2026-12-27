@@ -92,9 +92,9 @@ func (h *harness) add(t *testing.T, name string, state store.State) {
 		must(h.store.MarkIdle(ctx, name))
 	case store.Busy, store.Done:
 		must(h.store.MarkIdle(ctx, name))
-		must(h.store.MarkBusy(ctx, name, store.Job{ID: "j"}))
+		must(h.store.MarkBusy(ctx, name, store.Job{ID: "j"}, time.Time{}))
 		if state == store.Done {
-			must(h.store.MarkDone(ctx, name))
+			must(h.store.MarkDone(ctx, name, time.Time{}))
 		}
 	case store.Failed:
 		must(h.store.MarkFailed(ctx, name, store.Pending, store.ReasonStartError))
@@ -242,7 +242,7 @@ func TestJobCompletedDuringPassStaysDone(t *testing.T) {
 	h.add(t, "r1", store.Busy)
 	h.containers["r1"] = executor.Container{Name: "r1", State: executor.Running}
 	h.beforeList = func() {
-		if _, err := h.store.MarkDone(t.Context(), "r1"); err != nil {
+		if _, err := h.store.MarkDone(t.Context(), "r1", time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 		delete(h.containers, "r1")

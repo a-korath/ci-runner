@@ -30,6 +30,8 @@ type GitHub interface {
 type Runtime interface {
 	Start(ctx context.Context, name, jitConfig string) error
 	Remove(ctx context.Context, name string) error
+	// Finish removes a container whose job is over, letting it exit first.
+	Finish(ctx context.Context, name string) error
 	List(ctx context.Context) ([]executor.Container, error)
 }
 
@@ -98,6 +100,7 @@ func (s *Scaler) Recover(ctx context.Context) error {
 // Scale handles one message. GitHub can deliver the same message again, so
 // every step is safe to repeat. A nil message means nothing new happened.
 func (s *Scaler) Scale(ctx context.Context, msg *scaleset.RunnerScaleSetMessage) error {
+	var finished []string
 	if msg != nil {
 		if err := s.acquire(ctx, msg.JobAvailableMessages); err != nil {
 			return err
@@ -108,16 +111,31 @@ func (s *Scaler) Scale(ctx context.Context, msg *scaleset.RunnerScaleSetMessage)
 			}
 		}
 		for _, m := range msg.JobCompletedMessages {
+			if m.RunnerName == "" {
+				continue // canceled before it reached a runner
+			}
 			if err := s.complete(ctx, m); err != nil {
 				return err
 			}
+			finished = append(finished, m.RunnerName)
 		}
 		if msg.Statistics != nil {
 			s.assigned = msg.Statistics.TotalAssignedJobs
 		}
 	}
 	// Do this for nil messages too, to replace runners that have failed.
-	return s.scaleUp(ctx)
+	if err := s.scaleUp(ctx); err != nil {
+		return err
+	}
+	// Last, so that waiting for old runners to exit doesn't delay new ones.
+	// This runs even if the row was already final, because an earlier attempt
+	// may have stopped before getting here.
+	for _, name := range finished {
+		if err := s.Runtime.Finish(ctx, name); err != nil {
+			s.Log.Error("could not remove container", "runner", name, "err", err)
+		}
+	}
+	return nil
 }
 
 func (s *Scaler) acquire(ctx context.Context, jobs []*scaleset.JobAvailable) error {
@@ -144,7 +162,7 @@ func (s *Scaler) markBusy(ctx context.Context, name string, job scaleset.JobMess
 		ID:       job.JobID,
 		Repo:     job.OwnerName + "/" + job.RepositoryName,
 		Workflow: job.JobWorkflowRef,
-	})
+	}, job.RunnerAssignTime)
 	if changed {
 		s.Log.Info("runner busy", "runner", name, "job", job.JobID)
 	}
@@ -152,24 +170,17 @@ func (s *Scaler) markBusy(ctx context.Context, name string, job scaleset.JobMess
 }
 
 func (s *Scaler) complete(ctx context.Context, m *scaleset.JobCompleted) error {
-	if m.RunnerName == "" {
-		return nil // canceled before it reached a runner
-	}
-	// Normally a no-op. If JobStarted never arrived, this still records the
-	// job, although started_at will then be too late.
+	// Normally a no-op, but it records the job if JobStarted never arrived.
 	if err := s.markBusy(ctx, m.RunnerName, m.JobMessageBase); err != nil {
 		return err
 	}
-	changed, err := s.Store.MarkDone(ctx, m.RunnerName)
+	changed, err := s.Store.MarkDone(ctx, m.RunnerName, m.FinishTime)
 	if err != nil {
 		return err
 	}
 	if changed {
 		s.Log.Info("runner done", "runner", m.RunnerName, "job", m.JobID, "result", m.Result)
 	}
-	// Remove the container even if the row was already final: an earlier
-	// attempt may have stopped here.
-	s.remove(ctx, m.RunnerName)
 	return nil
 }
 

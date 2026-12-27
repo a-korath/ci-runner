@@ -10,6 +10,7 @@ import (
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 )
 
@@ -115,6 +116,45 @@ func TestLifecycle(t *testing.T) {
 	}
 	if c, ok := find(t, e, name); ok {
 		t.Fatalf("still listed after Remove: %+v", c)
+	}
+}
+
+func TestFinishLetsContainerExit(t *testing.T) {
+	e := newExecutor(t)
+	name := uniqueName(t, e)
+	opts := e.options(name, "bash", "-c", "sleep 1; echo bye > /data/bye")
+	opts.HostConfig.Mounts = []mount.Mount{{Type: mount.TypeVolume, Source: name, Target: "/data"}}
+	opts.Config.User = "root" // the volume is owned by root
+	t.Cleanup(func() {
+		// Runs before the container's own cleanup, so remove that first.
+		e.Remove(context.Background(), name)
+		if _, err := e.docker.VolumeRemove(context.Background(), name, client.VolumeRemoveOptions{}); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := e.run(t.Context(), opts); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Finish(t.Context(), name); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := find(t, e, name); ok {
+		t.Fatalf("still listed after Finish: %+v", c)
+	}
+	// The file proves it ran to the end instead of being killed.
+	check := uniqueName(t, e)
+	opts.Name, opts.Config.Labels = check, map[string]string{nameLabel: check}
+	opts.Config.Cmd = []string{"test", "-e", "/data/bye"}
+	if err := e.run(t.Context(), opts); err != nil {
+		t.Fatal(err)
+	}
+	waitExited(t, e, check)
+	info, err := e.docker.ContainerInspect(t.Context(), check, client.ContainerInspectOptions{})
+	if err != nil || info.Container.State.ExitCode != 0 {
+		t.Fatalf("container was killed before it finished (%+v, %v)", info.Container.State, err)
+	}
+	if err := e.Remove(t.Context(), check); err != nil {
+		t.Fatal(err)
 	}
 }
 

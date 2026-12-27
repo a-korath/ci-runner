@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 )
 
 func open(t *testing.T, path string) *Store {
@@ -57,7 +58,7 @@ func TestLifecycleSurvivesReopen(t *testing.T) {
 	}
 	job := Job{ID: "j1", Repo: "o/r", Workflow: "ci"}
 	check(t, true)(s.MarkIdle(t.Context(), "r1"))
-	check(t, true)(s.MarkBusy(t.Context(), "r1", job))
+	check(t, true)(s.MarkBusy(t.Context(), "r1", job, time.Time{}))
 
 	// A second connection sees the row, as after a restart.
 	s = open(t, path)
@@ -73,7 +74,7 @@ func TestLifecycleSurvivesReopen(t *testing.T) {
 		t.Fatalf("unexpected row: %+v", r)
 	}
 
-	check(t, true)(s.MarkDone(t.Context(), "r1"))
+	check(t, true)(s.MarkDone(t.Context(), "r1", time.Time{}))
 	if live, err = s.Live(t.Context()); err != nil || len(live) != 0 {
 		t.Fatalf("Live after done = %v, %v; want none", live, err)
 	}
@@ -90,14 +91,14 @@ func TestDuplicateAndLateMessagesAreNoOps(t *testing.T) {
 	s, ctx := newStore(t), t.Context()
 	insert(t, s, "r1")
 	check(t, true)(s.MarkIdle(ctx, "r1"))
-	check(t, true)(s.MarkBusy(ctx, "r1", Job{ID: "j1"}))
-	check(t, false)(s.MarkBusy(ctx, "r1", Job{ID: "j2"})) // JobStarted again
+	check(t, true)(s.MarkBusy(ctx, "r1", Job{ID: "j1"}, time.Time{}))
+	check(t, false)(s.MarkBusy(ctx, "r1", Job{ID: "j2"}, time.Time{})) // JobStarted again
 	live, err := s.Live(ctx)
 	if err != nil || len(live) != 1 || live[0].Job.ID != "j1" {
 		t.Fatalf("Live = %+v, %v; want job j1 unchanged", live, err)
 	}
 	check(t, true)(s.MarkFailed(ctx, "r1", Busy, ReasonOrphaned))
-	check(t, false)(s.MarkDone(ctx, "r1")) // JobCompleted after the grace period
+	check(t, false)(s.MarkDone(ctx, "r1", time.Time{})) // JobCompleted after the grace period
 	check(t, false)(s.MarkIdle(ctx, "missing"))
 }
 
@@ -111,8 +112,8 @@ func TestOnlyDocumentedMoves(t *testing.T) {
 		mark func(name string, from State) (bool, error)
 	}{
 		{Idle, map[State]bool{Pending: true}, func(n string, _ State) (bool, error) { return s.MarkIdle(ctx, n) }},
-		{Busy, map[State]bool{Idle: true}, func(n string, _ State) (bool, error) { return s.MarkBusy(ctx, n, Job{}) }},
-		{Done, map[State]bool{Busy: true}, func(n string, _ State) (bool, error) { return s.MarkDone(ctx, n) }},
+		{Busy, map[State]bool{Idle: true}, func(n string, _ State) (bool, error) { return s.MarkBusy(ctx, n, Job{}, time.Time{}) }},
+		{Done, map[State]bool{Busy: true}, func(n string, _ State) (bool, error) { return s.MarkDone(ctx, n, time.Time{}) }},
 		{Failed, map[State]bool{Pending: true, Idle: true, Busy: true}, func(n string, from State) (bool, error) {
 			return s.MarkFailed(ctx, n, from, ReasonTimeout)
 		}},
@@ -162,6 +163,20 @@ func TestInvalidWritesAreErrors(t *testing.T) {
 	}
 }
 
+// GitHub's times win over the time the message happened to arrive.
+func TestJobTimesComeFromTheCaller(t *testing.T) {
+	s := newStore(t)
+	insert(t, s, "r1")
+	start := time.UnixMilli(1_000_000)
+	check(t, true)(s.MarkIdle(t.Context(), "r1"))
+	check(t, true)(s.MarkBusy(t.Context(), "r1", Job{}, start))
+	check(t, true)(s.MarkDone(t.Context(), "r1", start.Add(90*time.Second)))
+	var ms int64
+	if err := s.db.QueryRow(`SELECT finished_at - started_at FROM runners`).Scan(&ms); err != nil || ms != 90_000 {
+		t.Fatalf("run time = %d ms, %v; want 90000", ms, err)
+	}
+}
+
 // The Scaler (busy -> done) and the reconciler (busy -> failed) race for the
 // same runner through separate connections. Exactly one must win.
 func TestRaceHasOneWinner(t *testing.T) {
@@ -171,7 +186,7 @@ func TestRaceHasOneWinner(t *testing.T) {
 		name := fmt.Sprintf("r%d", i)
 		insert(t, scaler, name)
 		check(t, true)(scaler.MarkIdle(t.Context(), name))
-		check(t, true)(scaler.MarkBusy(t.Context(), name, Job{}))
+		check(t, true)(scaler.MarkBusy(t.Context(), name, Job{}, time.Time{}))
 
 		var wg sync.WaitGroup
 		var done, failed bool
@@ -179,7 +194,7 @@ func TestRaceHasOneWinner(t *testing.T) {
 		start := make(chan struct{})
 		wg.Go(func() {
 			<-start
-			done, errDone = scaler.MarkDone(t.Context(), name)
+			done, errDone = scaler.MarkDone(t.Context(), name, time.Time{})
 		})
 		wg.Go(func() {
 			<-start

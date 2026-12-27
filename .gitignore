@@ -1,0 +1,5 @@
+/ci-runnerd
+*.db
+*.db-shm
+*.db-wal
+*.pem

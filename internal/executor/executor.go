@@ -33,6 +33,8 @@ const (
 	cpus        = 2
 	memoryBytes = 8 << 30
 	maxPIDs     = 2048
+
+	exitWait = 10 * time.Second
 )
 
 type State string
@@ -179,6 +181,19 @@ func (e *Executor) Remove(ctx context.Context, name string) error {
 		return fmt.Errorf("remove container %s: %w", name, err)
 	}
 	return nil
+}
+
+// Finish removes a container whose job is over. GitHub reports a job complete
+// just before the runner exits, so this gives it a moment to exit by itself.
+func (e *Executor) Finish(ctx context.Context, name string) error {
+	waitCtx, cancel := context.WithTimeout(ctx, exitWait)
+	defer cancel()
+	wait := e.docker.ContainerWait(waitCtx, name, client.ContainerWaitOptions{})
+	select {
+	case <-wait.Result:
+	case <-wait.Error: // timed out or already gone; Remove handles both
+	}
+	return e.Remove(ctx, name)
 }
 
 // List returns every container this package created, in any state.
