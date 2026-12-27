@@ -16,7 +16,7 @@ Two facts about GitHub shape the design:
 
 ### Track runners, not jobs
 
-There is one SQLite row per runner and no jobs table. The key is a generated name, `cir-<ulid>`, which is also the container name and the Docker label `ci-runner.name`. Job details are filled in on `JobStarted`.
+There is one SQLite row per runner and no jobs table. The key is a random name, `cir-<random>`, which is also the container name and the Docker label `ci-runner.name`. Job details are filled in on `JobStarted`.
 
 Columns: `name`, `state`, `reason`, `github_runner_id`, `job_id`, `repo`, `workflow`, `created_at`, `started_at`, `finished_at`, `updated_at`. Rows are never pruned, because the benchmarks use them.
 
@@ -96,6 +96,13 @@ If a SQLite write fails, `ci-runnerd` exits and systemd restarts it, which runs 
 - SQLite's `busy_timeout` is set, so brief lock contention waits instead of causing an exit.
 - The GitHub message being handled is not acknowledged, because `Scale` never returns successfully.
 - The systemd unit uses `Restart=always` and `RestartSec=5`. With systemd's default 100 ms delay, repeated failures would hit its start limit and it would stop retrying.
+
+### Message handling
+
+- Jobs that GitHub offers (`JobAvailable`) are claimed with `AcquireJobs`, but only for allowed repos.
+- The last `TotalAssignedJobs` is remembered and checked on quiet polls too, so a failed runner is replaced even if no new message arrives.
+- If GitHub or Docker can't start a runner, it becomes `failed(start_error)` and the Scaler tries again on the next poll. This doesn't stop the process.
+- If `JobCompleted` arrives for an `idle` runner, `JobStarted` was missed. The Scaler moves it through `busy` to `done`. Its `started_at` is then too late, so its run time is wrong.
 
 ### No scale-down
 
