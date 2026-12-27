@@ -43,12 +43,17 @@ Failure reasons: `start_error`, `timeout`, `orphaned`, `exited_without_job`.
 
 ### Every transition is a compare-and-swap
 
+The Store has one method per allowed move, so a caller can't request a move that isn't in the table above:
+
 ```go
-// Transition moves a runner from one state to another. It returns false if
-// the row was not in from, which callers treat as a harmless no-op.
-func (s *Store) Transition(ctx context.Context, name string, from, to State, reason string) (bool, error)
-// UPDATE runners SET state=?, reason=?, updated_at=? WHERE name=? AND state=?
+func (s *Store) MarkIdle(ctx context.Context, name string) (bool, error)
+func (s *Store) MarkBusy(ctx context.Context, name string, job Job) (bool, error)
+func (s *Store) MarkDone(ctx context.Context, name string) (bool, error)
+func (s *Store) MarkFailed(ctx context.Context, name string, from State, reason Reason) (bool, error)
+// UPDATE runners SET state=?, ... WHERE name=? AND state=?
 ```
+
+Each returns `false` if the row was not in the expected state, which callers treat as a harmless no-op. `MarkBusy` saves the job details and the state in one write, so a crash can't leave one without the other.
 
 If the Scaler and reconciler race, the second write changes nothing. Duplicate messages are handled the same way. Only the Scaler moves a runner forward.
 
@@ -87,7 +92,7 @@ The runner image is also pulled at startup, so a slow first pull doesn't trip th
 
 If a SQLite write fails, `ci-runnerd` exits and systemd restarts it, which runs the startup recovery above. For example, `docker run` may succeed while saving `idle` fails. Running containers are not affected, because they belong to Docker.
 
-- A `Transition` that returns `false` is not an error.
+- A `Mark` method that returns `false` is not an error.
 - SQLite's `busy_timeout` is set, so brief lock contention waits instead of causing an exit.
 - The GitHub message being handled is not acknowledged, because `Scale` never returns successfully.
 - The systemd unit uses `Restart=always` and `RestartSec=5`. With systemd's default 100 ms delay, repeated failures would hit its start limit and it would stop retrying.

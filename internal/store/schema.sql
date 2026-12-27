@@ -1,0 +1,20 @@
+-- One row per runner. See docs/adr/0001-job-state-machine.md.
+-- Timestamps are Unix milliseconds.
+CREATE TABLE IF NOT EXISTS runners (
+    name             TEXT    PRIMARY KEY,
+    state            TEXT    NOT NULL CHECK (state IN ('pending', 'idle', 'busy', 'done', 'failed')),
+    reason           TEXT    NOT NULL DEFAULT ''
+                             CHECK (reason IN ('', 'start_error', 'timeout', 'orphaned', 'exited_without_job')),
+    github_runner_id INTEGER,
+    job_id           TEXT,
+    repo             TEXT,
+    workflow         TEXT,
+    created_at       INTEGER NOT NULL,
+    started_at       INTEGER, -- entered busy
+    finished_at      INTEGER, -- entered done or failed
+    updated_at       INTEGER NOT NULL,
+    CHECK ((state = 'failed') = (reason <> ''))
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS runners_live ON runners (created_at)
+    WHERE state IN ('pending', 'idle', 'busy');
