@@ -1,0 +1,41 @@
+# Copy this to .github/workflows/bench.yml in the test repo. compare.py runs it.
+name: bench
+run-name: bench ${{ inputs.workload }} on ${{ inputs.runner }}
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        type: choice
+        options: [ci-runner, ubuntu-latest]
+      workload:
+        type: choice
+        options: [go, typescript]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      # Nothing is cached between jobs on either side.
+      - if: inputs.workload == 'go'
+        uses: actions/checkout@v4
+        with:
+          repository: cli/cli
+          ref: 2f28d66fec4786d7e0fe6e549407932b73435b81 # v2.108.0
+      - if: inputs.workload == 'go'
+        uses: actions/setup-go@v5
+        with: { go-version: "1.27", cache: false }
+      - if: inputs.workload == 'go'
+        run: go build ./...
+
+      - if: inputs.workload == 'typescript'
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/TypeScript
+          ref: c63de15a992d37f0d6cec03ac7631872838602cb # v5.9.3
+      - if: inputs.workload == 'typescript'
+        uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - if: inputs.workload == 'typescript'
+        run: npm ci && npm run build:compiler
