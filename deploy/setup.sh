@@ -67,7 +67,7 @@ gateway=$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' ci-runn
 address=$(ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
 [ -n "$gateway" ] && [ -n "$address" ] || die "could not find this server's addresses"
 from_job 'curl -fsS -m 20 -o /dev/null https://api.github.com/zen' ||
-  die "jobs can't reach GitHub. Is this server's DNS resolver public? Jobs can't use a private one"
+  die "jobs can't reach GitHub"
 for target in "$gateway/22" "$address/22" 169.254.169.254/80 10.0.0.1/80 172.16.0.1/80 192.168.0.1/80; do
   before=$(dropped)
   # Failing to connect isn't enough, since nothing may be listening there. The

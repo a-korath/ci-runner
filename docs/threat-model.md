@@ -54,7 +54,7 @@ Most serious first.
 Jobs can reach the whole public internet, so they can send out the source code, their `GITHUB_TOKEN` and any secrets they were given. This matters most for agents: a PR from a branch **in the same repo** can use the repo's Actions secrets, and it can edit the workflow to do so.
 
 - **Until then:** use the repo settings below.
-- **Planned (v0.2):** allow outgoing traffic only to GitHub and package registries. This narrows the gap but doesn't close it, because data can still be sent to GitHub itself.
+- **Planned (v0.2):** allow outgoing traffic only to GitHub and package registries. This narrows the gap but doesn't close it, because data can still be sent to GitHub itself. DNS needs limiting too: Docker makes a job's lookups from the server, so the firewall doesn't see them, and data can be hidden in the names. For the same reason, a job can look up private names that the server's resolver knows, though it can't connect to them.
 
 ### 2. A kernel exploit can take over the server
 
