@@ -72,6 +72,6 @@ checks blocked
 check other reachable "other containers still reach the private network" "http://$private/"
 
 on docker restart -t 0 job >/dev/null
-docker exec "$server" sh -c 'nft list table inet ci_runner | grep -c drop' | grep -qx 3 || { echo "  FAIL  rules missing"; fail=1; }
+[ "$(on sh -c 'nft list table inet ci_runner | grep -c drop')" = 3 ] || { echo "  FAIL  rules missing"; fail=1; }
 check job blocked "cloud metadata, after the job restarts" "http://169.254.169.254/"
 exit $fail
