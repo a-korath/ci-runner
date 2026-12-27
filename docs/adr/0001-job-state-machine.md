@@ -142,8 +142,9 @@ Real jobs on `ci-runner-test`, on a Mac with 2 runners. These are small samples.
 |---|---|
 | Are missed messages delivered to a new session after `kill -9`? | Yes. Jobs that finished while `ci-runnerd` was down for 50 s were recorded as `done` after the restart. |
 | Are jobs lost in crashes? | No. 4 of 4 jobs passed through one long outage, and 12 of 12 through five crashes. No containers or GitHub runners were left over. |
+| Does a 50-job matrix survive five `kill -9`s? | Yes. 50 of 50 jobs passed and were recorded as `done`, with nothing left over. This one ran on a simulated Ubuntu server on the Mac, with 6 runners (`bench/crash.py`, seed 385655). |
 | When does `JobCompleted` arrive? | 0.1–2.3 s before the container exits (8 jobs). |
 | When does `JobStarted` arrive? | 3–28 s after the job starts (8 jobs), often together with `JobCompleted`. |
 | How long does reconnecting take after a crash? | 63–74 s when restarted at once (5 crashes). |
 
-**Still to do:** the 50-job matrix, on the real server. The 30-second grace period stays as it is until there is data from there.
+**Still to do:** repeat the 50-job matrix on the real server. The 30-second grace period stays as it is until there is data from there.
