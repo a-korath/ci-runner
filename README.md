@@ -104,11 +104,14 @@ Each time it runs, [`setup.sh`](deploy/setup.sh) tries to reach the server, priv
 You need Go 1.27 and Docker.
 
 ```bash
+./check.sh                  # lint, package rules, vulnerabilities and secrets
 go test -race ./...         # everything; uses the real Docker daemon
 go test -short ./...        # skips the tests that need Docker
 deploy/test-firewall.sh     # the firewall, on a throwaway server
 deploy/test-service.sh      # the systemd service, on a throwaway server
 ```
+
+GitHub runs all of these on every pull request, except the `-short` tests. The linter also enforces the design: only `internal/executor` can talk to Docker, only `internal/store` can use the database, and options that weaken a job's container are banned. [CHECKS.md](docs/CHECKS.md) lists past mistakes and what blocks each one now.
 
 | Folder | What it does |
 |---|---|

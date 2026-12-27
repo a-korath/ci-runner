@@ -1,0 +1,87 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - forbidigo
+    - gosec
+    - nolintlint
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+  settings:
+    # Each risky dependency belongs to one package.
+    depguard:
+      rules:
+        docker:
+          files: ["!**/internal/executor/*.go"]
+          deny:
+            - pkg: github.com/moby
+              desc: only internal/executor may talk to Docker, so there is one container profile
+            - pkg: github.com/docker
+              desc: only internal/executor may talk to Docker, so there is one container profile
+        database:
+          files: ["!**/internal/store/*.go", "!$test"] # tests age rows directly
+          deny:
+            - pkg: database/sql
+              desc: only internal/store may use the database, so every state change is a compare-and-swap
+            - pkg: modernc.org/sqlite
+              desc: only internal/store may use the database, so every state change is a compare-and-swap
+        github:
+          files: ["!**/internal/scaler/*.go", "!**/cmd/ci-runnerd/*.go"]
+          deny:
+            - pkg: github.com/actions/scaleset
+              desc: only internal/scaler and ci-runnerd may talk to GitHub
+        commands:
+          files: ["$all"]
+          deny:
+            - pkg: os/exec
+              desc: ci-runner doesn't run commands on the host; use internal/executor
+        # Store and Executor sit at the bottom. Scaler and Reconciler use them,
+        # but not each other.
+        bottom:
+          files: ["**/internal/store/*.go", "**/internal/executor/*.go"]
+          deny:
+            - pkg: github.com/a-korath/ci-runner
+              desc: store and executor must not depend on other ci-runner packages
+        scaler:
+          files: ["**/internal/scaler/*.go"]
+          deny:
+            - pkg: github.com/a-korath/ci-runner/internal/reconciler
+              desc: scaler and reconciler only meet in the store
+        reconciler:
+          files: ["**/internal/reconciler/*.go"]
+          deny:
+            - pkg: github.com/a-korath/ci-runner/internal/scaler
+              desc: scaler and reconciler only meet in the store
+    forbidigo:
+      forbid:
+        - pattern: ^(Privileged|CapAdd|Binds|Mounts|VolumesFrom|Devices|DeviceRequests|DeviceCgroupRules|PidMode|IpcMode|UTSMode|UsernsMode|CgroupnsMode|Sysctls|PortBindings|PublishAllPorts|ExtraHosts|MaskedPaths|ReadonlyPaths)$
+          msg: this option weakens the job container; see docs/threat-model.md
+    gosec:
+      excludes:
+        - G104 # errcheck covers this
+        - G304 # the only path read is the key file, which the operator names
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    presets: [std-error-handling] # unchecked Close
+    rules:
+      - source: case <-wait\.Error # Remove handles every outcome
+        linters: [errcheck]
+      - path: _test\.go
+        linters: [errcheck, gosec]
+      # The executor's tests mount volumes to check that they get deleted.
+      - path: internal/executor/.*_test\.go
+        linters: [forbidigo]
+
+formatters:
+  enable: [gofmt]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

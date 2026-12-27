@@ -11,7 +11,7 @@ trap cleanup EXIT
 on() { docker exec "$server" "$@"; }
 prop() { on systemctl show -P "$1" ci-runnerd; }
 rules() { on nft list table inet ci_runner >/dev/null 2>&1; }
-logged() { on journalctl -u ci-runnerd --no-pager | grep -q "$1"; }
+logged() { grep -q "$1" < <(on journalctl -u ci-runnerd --no-pager); }
 check() { # name command...
   local name=$1; shift
   for _ in $(seq 30); do if "$@"; then echo "  ok    $name"; return; fi; sleep 1; done

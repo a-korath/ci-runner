@@ -97,7 +97,7 @@ systemctl enable -q ci-runnerd
 systemctl restart ci-runnerd
 for _ in $(seq 100); do # after a crash, GitHub holds the old session for about a minute
   pid=$(systemctl show -P MainPID ci-runnerd)
-  if [ "$pid" != 0 ] && journalctl -q --no-pager "_PID=$pid" | grep -q "waiting for jobs"; then
+  if [ "$pid" != 0 ] && grep -q "waiting for jobs" < <(journalctl -q --no-pager "_PID=$pid"); then
     docker image prune -f >/dev/null # the previous runner image
     say "ci-runnerd is waiting for jobs"
     exit 0
