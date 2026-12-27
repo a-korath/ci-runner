@@ -19,7 +19,7 @@ A folder per repo doesn't fix this, since a PR and `main` share a repo. Lockfile
 - No host folders are mounted into job containers.
 - Containers are removed together with their anonymous volumes (`docker rm -f -v`).
 - The runner image is pinned by digest, so every job starts from the same image. It also gets a local tag, because `docker image prune` can delete unused images that have no tag.
-- The Docker registry mirror stays. Only the host's Docker daemon uses it, and jobs must not be able to reach it.
+- There is no Docker registry mirror. Jobs can't use Docker, so it would only cache the host's own image downloads.
 - `actions/cache` still works. It is stored by GitHub, not on our host, and GitHub stops `main` from restoring caches created by a PR.
 
 ### v0.2: a read-only caching proxy
@@ -45,4 +45,3 @@ A folder per repo doesn't fix this, since a PR and `main` share a repo. Lockfile
 
 - Job A writes files everywhere it can. Job B then confirms that none of them are present.
 - After a job is removed, none of its containers or volumes remain.
-- A job cannot connect to the registry mirror.
