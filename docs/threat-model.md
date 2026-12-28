@@ -91,9 +91,10 @@ ci-runner can't enforce these. Set them on GitHub:
 - **Don't run workflows on PRs from forks**, or require approval for each one.
 - **Never check out PR code in a `pull_request_target` workflow.** Those run with the main branch's secrets.
 
+The firewall was checked on a Google Cloud server on 2026-12-27. An ordinary container could read Google's real metadata service, and a job container couldn't.
+
 ## Not tested yet
 
-- The firewall on a real server. So far it has passed on simulated ones.
 - The IPv6 firewall rule. The job network has IPv6 turned off, so the rule is a backup.
 - Real escape attempts. The tests check that the settings are applied, not that they hold against an exploit.
 - A misled agent from start to finish. The plan is to hide an instruction in an issue, let an agent act on it, and publish what stopped it and what didn't.
