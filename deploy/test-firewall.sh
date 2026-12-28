@@ -21,7 +21,6 @@ listen='while true; do printf "HTTP/1.0 200 OK\r\n\r\nok" | nc -l -p PORT >/dev/
 docker network create "$id" >/dev/null
 docker run -d --name "$neighbour" --network "$id" --cap-add NET_ADMIN alpine:3 sh -c \
   "ip addr add 169.254.169.254/32 dev eth0; ${listen/PORT/80}" >/dev/null
-# Public DNS, like the real server: a private resolver would be blocked too.
 docker run -d --privileged --name "$server" --network "$id" --dns 1.1.1.1 docker:29-dind >/dev/null
 for _ in $(seq 60); do on docker info >/dev/null 2>&1 && break; sleep 1; done
 on apk add -q nftables
