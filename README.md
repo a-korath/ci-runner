@@ -103,6 +103,8 @@ Every job gets the same container, whoever wrote the PR. A PR can edit its own w
 > [!WARNING]
 > Jobs share the server's kernel, so a kernel exploit could take over the server. Jobs can also send anything they can read to the internet. The [threat model](docs/threat-model.md) covers these and the other known gaps.
 
+The [red-team test](docs/redteam.md) ran a hostile PR against ci-runner and lists what was blocked and what got through.
+
 The lockdown has a cost. Jobs can't use `sudo`, `docker build`, or the `container:` and `services:` workflow keys. The [runner image](images/runner/Dockerfile) includes Go, Python, Node and common build tools.
 
 ## Set up a server
@@ -151,6 +153,7 @@ GitHub runs all of these on every pull request, except the `-short` tests. The l
 ## Design docs
 
 - [Threat model](docs/threat-model.md): what a malicious job could try, what stops it and what doesn't
+- [Red-team test](docs/redteam.md): a tricked agent and a hostile PR, with results
 - [ADR 0001](docs/adr/0001-job-state-machine.md): the state machine and crash recovery
 - [ADR 0002](docs/adr/0002-no-shared-job-state.md): why there are no shared caches
 - [Research](docs/RESEARCH.md): the original research and draft plan
