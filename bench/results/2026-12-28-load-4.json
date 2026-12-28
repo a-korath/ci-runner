@@ -1,0 +1,462 @@
+{
+ "note": "Google Cloud n2-standard-8 (8 vCPUs, Intel Ice Lake 2.6 GHz, 32 GB, pd-ssd), us-central1-a, Ubuntu 24.04. 4 jobs at once, ci-runner only",
+ "repo": "a-korath/ci-runner-test",
+ "results": [
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193254560",
+   "conclusion": "success",
+   "queue": 6.0,
+   "run": 115.0,
+   "total": 121.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 108.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 108.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193254674",
+   "conclusion": "success",
+   "queue": 6.0,
+   "run": 116.0,
+   "total": 122.0,
+   "steps": {
+    "Set up job": 3.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193254552",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 115.0,
+   "total": 120.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 1.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 108.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 108.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193254506",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 114.0,
+   "total": 119.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 1.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193511240",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 64.0,
+   "total": 69.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 13.0,
+    "Run actions/setup-node@v4": 1.0,
+    "Run npm ci && npm run build:compiler": 45.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 45.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193511176",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 56.0,
+   "total": 61.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 8.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193511008",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 56.0,
+   "total": 60.0,
+   "steps": {
+    "Set up job": 1.0,
+    "Run actions/checkout@v4": 6.0,
+    "Run actions/setup-node@v4": 1.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193511120",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 56.0,
+   "total": 61.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 8.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193670267",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 115.0,
+   "total": 119.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 1.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193670252",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 114.0,
+   "total": 118.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 1.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193670335",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 115.0,
+   "total": 119.0,
+   "steps": {
+    "Set up job": 1.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52193670694",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 115.0,
+   "total": 119.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 108.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 1.0
+   },
+   "build": 108.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193929648",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 56.0,
+   "total": 60.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 7.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193929630",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 62.0,
+   "total": 67.0,
+   "steps": {
+    "Set up job": 1.0,
+    "Run actions/checkout@v4": 14.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193929563",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 62.0,
+   "total": 67.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 13.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52193929759",
+   "conclusion": "success",
+   "queue": 6.0,
+   "run": 56.0,
+   "total": 62.0,
+   "steps": {
+    "Set up job": 1.0,
+    "Run actions/checkout@v4": 7.0,
+    "Run actions/setup-node@v4": 1.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52194079482",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 114.0,
+   "total": 118.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52194079441",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 114.0,
+   "total": 118.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 1.0,
+    "Run go build ./...": 107.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 107.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52194079484",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 114.0,
+   "total": 119.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 108.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 108.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "go",
+   "run_id": "52194079511",
+   "conclusion": "success",
+   "queue": 6.0,
+   "run": 115.0,
+   "total": 121.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 2.0,
+    "Run actions/setup-go@v5": 0.0,
+    "Run go build ./...": 108.0,
+    "Post Run actions/setup-go@v5": 0.0,
+    "Post Run actions/checkout@v4": 1.0,
+    "Complete job": 0.0
+   },
+   "build": 108.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52194344399",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 56.0,
+   "total": 60.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 7.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52194344675",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 63.0,
+   "total": 68.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 14.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52194344226",
+   "conclusion": "success",
+   "queue": 4.0,
+   "run": 57.0,
+   "total": 61.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 7.0,
+    "Run actions/setup-node@v4": 1.0,
+    "Run npm ci && npm run build:compiler": 45.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 45.0
+  },
+  {
+   "runner": "ci-runner",
+   "workload": "typescript",
+   "run_id": "52194344528",
+   "conclusion": "success",
+   "queue": 5.0,
+   "run": 57.0,
+   "total": 62.0,
+   "steps": {
+    "Set up job": 2.0,
+    "Run actions/checkout@v4": 8.0,
+    "Run actions/setup-node@v4": 0.0,
+    "Run npm ci && npm run build:compiler": 44.0,
+    "Post Run actions/setup-node@v4": 0.0,
+    "Post Run actions/checkout@v4": 0.0,
+    "Complete job": 0.0
+   },
+   "build": 44.0
+  }
+ ]
+}

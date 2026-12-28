@@ -7,7 +7,7 @@ An agent's PR is code that nobody has read yet, and CI runs it anyway. ci-runner
 [How it works](#how-it-works) • [Results](#results) • [Security](#security) • [Set up a server](#set-up-a-server) • [Development](#development) • [Design docs](#design-docs)
 
 > [!IMPORTANT]
-> This is a work in progress. It has run real GitHub jobs, but only on a Mac and on a simulated Ubuntu server, not on a real server yet. Use it only with private repos.
+> This is a work in progress. It has been tested with real GitHub jobs on a rented cloud server, but only for a few hours. Use it only with private repos.
 
 To use it, change one line in a workflow:
 
@@ -54,7 +54,11 @@ Three rules make it safe to kill at any moment:
 
 ## Results
 
-`ci-runnerd` was killed with `kill -9` five times, at random moments, while it ran 50 real GitHub jobs:
+Measured with real GitHub jobs on a Google Cloud `n2-standard-8` server: 8 vCPUs (4 physical cores) and 32 GB of memory.
+
+### Crash safety
+
+`ci-runnerd` was killed with `kill -9` five times, at random moments, while it ran 50 jobs that each sleep for 30 seconds:
 
 | Check | Result |
 |---|---|
@@ -63,9 +67,29 @@ Three rules make it safe to kill at any moment:
 | Containers left over | 0 |
 | Runners left on GitHub | 0 |
 
-This ran on a simulated Ubuntu server on a Mac, with 6 runners and jobs that sleep for 30 seconds. To repeat it, use [`bench/crash.py`](bench/crash.py).
+### Speed
 
-There are no speed results yet. [`bench/compare.py`](bench/compare.py) compares ci-runner with `ubuntu-latest` on real Go and TypeScript builds, and will be run on the real server.
+One job at a time, 20 runs of each build on each runner, median / 95th percentile:
+
+| Build | Time | ci-runner | `ubuntu-latest` | Difference in median |
+|---|---|---|---|---|
+| Go ([`cli/cli`](https://github.com/cli/cli)) | Wait to start | 4 s / 4 s | 7 s / 8 s | |
+| | Whole job | 77 s / 78 s | 118 s / 130 s | **35% less time** |
+| TypeScript ([`microsoft/TypeScript`](https://github.com/microsoft/TypeScript)) | Wait to start | 4 s / 5 s | 7 s / 18 s | |
+| | Whole job | 44 s / 46 s | 52 s / 67 s | **15% less time** |
+
+That is the best case, because each job had idle CPU cores around it. Every job may use 2 CPUs, so running more at once slows them down (median for the whole job, 12 jobs of each build at 4 and 6):
+
+| Jobs at once | Go | TypeScript |
+|---|---|---|
+| 1 | 77 s | 44 s |
+| 4 | 115 s | 56.5 s |
+| 6 | 166 s | 80.5 s |
+| `ubuntu-latest`, for comparison | 118 s | 52 s |
+
+With one runner per 2 vCPUs, jobs take about as long as they do on GitHub. With more runners than that, they are slower.
+
+To repeat these, use [`bench/crash.py`](bench/crash.py) and [`bench/compare.py`](bench/compare.py). The raw speed results are in [`bench/results`](bench/results).
 
 ## Security
 
@@ -131,4 +155,4 @@ GitHub runs all of these on every pull request, except the `-short` tests. The l
 - [ADR 0002](docs/adr/0002-no-shared-job-state.md): why there are no shared caches
 - [Research](docs/RESEARCH.md): the original research and draft plan
 
-**Next:** a real server and the speed comparison, then an allowlist for outgoing traffic with a package cache, then a Firecracker microVM for each job.
+**Next:** an allowlist for outgoing traffic with a package cache, then a Firecracker microVM for each job.
