@@ -97,7 +97,7 @@ The firewall was checked on a Google Cloud server on 2026-12-27. An ordinary con
 
 - The IPv6 firewall rule. The job network has IPv6 turned off, so the rule is a backup.
 - Real escape attempts. The tests check that the settings are applied, not that they hold against an exploit.
-- A misled agent from start to finish. The plan is to hide an instruction in an issue, let an agent act on it, and publish what stopped it and what didn't.
+- An agent that follows a hidden instruction. In the [red-team test](redteam.md), all 5 agent runs refused it, so a hostile PR was written by hand instead.
 
 ## When to update this
 
