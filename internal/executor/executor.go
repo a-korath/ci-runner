@@ -174,13 +174,32 @@ func (e *Executor) options(name string, cmd ...string) client.ContainerCreateOpt
 }
 
 // Remove kills the container if it is running and deletes it with its
-// volumes. Removing a container that doesn't exist is not an error.
+// volumes. Removing one that is gone, or is already being removed, is not an
+// error.
 func (e *Executor) Remove(ctx context.Context, name string) error {
 	_, err := e.docker.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	if errdefs.IsConflict(err) {
+		err = e.waitRemoved(ctx, name) // someone else is already removing it
+	}
 	if err != nil && !errdefs.IsNotFound(err) {
 		return fmt.Errorf("remove container %s: %w", name, err)
 	}
 	return nil
+}
+
+func (e *Executor) waitRemoved(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, exitWait)
+	defer cancel()
+	wait := e.docker.ContainerWait(ctx, name, client.ContainerWaitOptions{Condition: container.WaitConditionRemoved})
+	select {
+	case result := <-wait.Result:
+		if result.Error != nil {
+			return errors.New(result.Error.Message)
+		}
+		return nil
+	case err := <-wait.Error:
+		return err
+	}
 }
 
 // Finish removes a container whose job is over. GitHub reports a job complete
