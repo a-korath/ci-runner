@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -119,6 +120,31 @@ func TestLifecycle(t *testing.T) {
 	}
 	if c, ok := find(t, e, name); ok {
 		t.Fatalf("still listed after Remove: %+v", c)
+	}
+}
+
+// After a crash, the scaler and the reconciler can remove the same container at
+// once. Docker refuses the second request, but the container still goes away.
+func TestRemoveAtTheSameTime(t *testing.T) {
+	e := newExecutor(t)
+	for range 3 {
+		name := uniqueName(t, e)
+		if err := e.run(t.Context(), e.options(name, "sleep", "300")); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() {
+				if err := e.Remove(t.Context(), name); err != nil {
+					t.Error(err)
+				}
+				_, err := e.docker.ContainerInspect(t.Context(), name, client.ContainerInspectOptions{})
+				if !errdefs.IsNotFound(err) {
+					t.Errorf("still there after Remove (err = %v)", err)
+				}
+			})
+		}
+		wg.Wait()
 	}
 }
 
